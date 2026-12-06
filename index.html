@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>60-day execution ledger</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f1f2ee;--card:#fff;--ink:#151a21;--mute:#667080;--line:#d9dcd5;--cell:#e4e7df;--gold:#c9a23a;--good:#2f8f5b;--bad:#c4533f;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1116;--card:#171c24;--ink:#eceff3;--mute:#8d97a6;--line:#2a313c;--cell:#222a35;--gold:#d9b44a;--good:#3fae74;--bad:#d9674f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1116;--card:#171c24;--ink:#eceff3;--mute:#8d97a6;--line:#2a313c;--cell:#222a35;--gold:#d9b44a;--good:#3fae74;--bad:#d9674f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:28px 16px 56px}
+h1{font-size:clamp(28px,6vw,40px);line-height:1.1;font-weight:800;margin:0 0 6px;letter-spacing:-.02em}
+.sub{color:var(--mute);margin:0 0 24px;max-width:56ch}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:28px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.phase{margin:0 0 22px}
+.phase h2{font-size:15px;font-weight:600;margin:0 0 8px}
+.phase h2 span{color:var(--mute);font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
+.cell{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:6px;background:var(--cell);overflow:hidden;cursor:pointer;padding:0;color:var(--ink);font:600 13px Archivo,sans-serif}
+.cell i{position:absolute;left:0;right:0;bottom:0;height:var(--h,0%);background:var(--gold);opacity:.55}
+.cell.s5 i{background:var(--good);opacity:.7}
+.cell.s2 i,.cell.s1 i,.cell.s0 i{background:var(--bad);opacity:.6}
+.cell.s0{border-color:var(--bad)}
+.cell b{position:relative;font-weight:600}
+.cell.today{outline:2px dashed var(--mute);outline-offset:1px}
+.cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cell:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:8px}
+.ed h3{margin:0 0 2px;font-size:20px}
+.ed p.m{margin:0 0 14px;color:var(--mute);font-size:14px}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.chk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--good);flex:none}
+textarea{width:100%;min-height:64px;margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button.b{font:600 14px Archivo,sans-serif;padding:9px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.b.o{background:transparent;color:var(--ink);border-color:var(--line)}
+.score{margin-left:auto;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
+.foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:28px;color:var(--mute);font-size:14px}
+input[type=date]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,1fr)}.grid{gap:4px}.cell{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<h1>60-day execution ledger</h1>
+<p class="sub">Rate each day on how well you followed the plan, not on profit. A cell fills as you tick the rules you kept.</p>
+<div class="stats">
+<div class="stat"><b id="s-log">0</b><span>days logged</span></div>
+<div class="stat"><b id="s-avg">0.0</b><span>average, out of 5</span></div>
+<div class="stat"><b id="s-cur">0</b><span>current clean streak</span></div>
+<div class="stat"><b id="s-best">0</b><span>best clean streak</span></div>
+</div>
+<div id="phases"></div>
+<section class="ed" id="ed" aria-live="polite"></section>
+<div class="foot">
+<label>Start date <input type="date" id="start"></label>
+<button class="b o" id="reset" type="button">Reset ledger</button>
+<span id="note">Saved in this browser only.</span>
+</div>
+</main>
+<script>
+var KEY='td60-v1',S={start:'',d:{}},sel=1,rt=null;
+try{var raw=localStorage.getItem(KEY);if(raw){var p=JSON.parse(raw);if(p&&p.d)S=p}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+var RULES=['Did the pre-session routine (4h bias, key levels, alerts)','Entered only with all 5 checklist boxes ticked','Paused after any loss and did not chase it','Stayed within 2 trades and the 1.5% daily limit','Did the 5-minute end-of-day review'];
+var PH=[['Days 1 to 20','Patience and the entry checklist'],['Days 21 to 40','No setup, no trade'],['Days 41 to 60','Loss control']];
+function ent(n){return S.d[n]}
+function sc(n){var e=ent(n);return e&&e.l?e.c.filter(Boolean).length:null}
+function dstr(n){if(!S.start)return'';var d=new Date(S.start+'T00:00:00');d.setDate(d.getDate()+n-1);return d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}
+function todayN(){if(!S.start)return 0;var a=new Date(S.start+'T00:00:00'),b=new Date();b.setHours(0,0,0,0);return Math.round((b-a)/864e5)+1}
+function stats(){var log=0,sum=0,cur=0,best=0,run=0,last=0;for(var n=1;n<=60;n++){var s=sc(n);if(s!==null){log++;sum+=s;last=n}
+if(s===5){run++;if(run>best)best=run}else run=0}
+for(var m=last;m>=1&&sc(m)===5;m--)cur++;
+document.getElementById('s-log').textContent=log;document.getElementById('s-avg').textContent=log?(sum/log).toFixed(1):'0.0';
+document.getElementById('s-cur').textContent=cur;document.getElementById('s-best').textContent=best}
+function grid(){var h='',t=todayN();for(var k=0;k<3;k++){h+='<div class="phase"><h2>'+PH[k][0]+' <span>'+PH[k][1]+'</span></h2><div class="grid">';
+for(var i=1;i<=20;i++){var n=k*20+i,s=sc(n);h+='<button type="button" class="cell'+(s!==null?' s'+s:'')+(n===sel?' sel':'')+(n===t?' today':'')+'" data-n="'+n+'" style="--h:'+(s?s*20:0)+'%" aria-label="Day '+n+(s!==null?', '+s+' of 5':', not logged')+'"><i></i><b>'+n+'</b></button>'}
+h+='</div></div>'}
+document.getElementById('phases').innerHTML=h}
+function editor(){var n=sel,e=ent(n)||{c:[0,0,0,0,0],n:'',l:false},s=e.l?e.c.filter(Boolean).length:0,ed=document.getElementById('ed');
+ed.innerHTML='';
+function el(t,c,x){var o=document.createElement(t);if(c)o.className=c;if(x!==undefined)o.textContent=x;return o}
+var top=el('div','row');top.style.margin='0 0 4px';var h=el('h3','','Day '+n);top.appendChild(h);var sd=el('span','score',e.l?s+' / 5':'Not logged');top.appendChild(sd);ed.appendChild(top);
+ed.appendChild(el('p','m',(dstr(n)?dstr(n)+'. ':'')+PH[Math.floor((n-1)/20)][1]+'.'));
+RULES.forEach(function(r,i){var l=el('label','chk'),c=document.createElement('input');c.type='checkbox';c.checked=!!e.c[i];
+c.onchange=function(){var x=S.d[n]||(S.d[n]={c:[0,0,0,0,0],n:'',l:false});x.c[i]=c.checked?1:0;x.l=true;save();stats();grid();editor()};
+l.appendChild(c);l.appendChild(el('span','',r));ed.appendChild(l)});
+var ta=document.createElement('textarea');ta.placeholder='If a rule broke: what triggered it?';ta.value=e.n||'';
+ta.oninput=function(){var x=S.d[n]||(S.d[n]={c:[0,0,0,0,0],n:'',l:false});x.n=ta.value;save()};ed.appendChild(ta);
+var r=el('div','row'),b=el('button','b',e.l?'Logged':'Log day');b.type='button';b.onclick=function(){var x=S.d[n]||(S.d[n]={c:[0,0,0,0,0],n:'',l:false});x.l=true;save();stats();grid();editor()};r.appendChild(b);
+if(e.l){var u=el('button','b o','Clear day');u.type='button';u.onclick=function(){delete S.d[n];save();stats();grid();editor()};r.appendChild(u)}
+ed.appendChild(r)}
+document.getElementById('phases').addEventListener('click',function(ev){var b=ev.target.closest('.cell');if(!b)return;sel=+b.dataset.n;grid();editor()});
+var st=document.getElementById('start');st.value=S.start||'';
+st.onchange=function(){S.start=st.value;save();var t=todayN();if(t>=1&&t<=60)sel=t;grid();editor()};
+var rb=document.getElementById('reset');
+rb.onclick=function(){if(rt){clearTimeout(rt);rt=null;S={start:'',d:{}};save();st.value='';rb.textContent='Reset ledger';sel=1;stats();grid();editor()}else{rb.textContent='Click again to erase all days';rt=setTimeout(function(){rt=null;rb.textContent='Reset ledger'},4000)}};
+var t0=todayN();if(t0>=1&&t0<=60)sel=t0;
+stats();grid();editor();
+</script>
+</body>
+</html>
